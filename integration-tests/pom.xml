@@ -49,6 +49,7 @@
     <!-- Dependency versions -->
     <version.jakarta.ee>10.0.0</version.jakarta.ee>
     <version.org.jboss.arquillian.jakarta>10.0.0.Final</version.org.jboss.arquillian.jakarta>
+    <version.org.junit-pioneer>2.3.0</version.org.junit-pioneer>
     <version.org.kohsuke.metainf-services>1.11</version.org.kohsuke.metainf-services>
 
     <!-- Do NOT deploy any of the ITs modules -->
@@ -82,6 +83,11 @@
         <groupId>org.jboss.arquillian</groupId>
         <artifactId>common-tests</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.junit-pioneer</groupId>
+        <artifactId>junit-pioneer</artifactId>
+        <version>${version.org.junit-pioneer}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
