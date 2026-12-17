@@ -171,7 +171,12 @@ public class ArquillianExtension implements BeforeAllCallback, AfterAllCallback,
     public void interceptTestTemplateMethod(Invocation<Void> invocation, ReflectiveInvocationContext<Method> invocationContext, ExtensionContext extensionContext) throws Throwable {
         if (IS_INSIDE_ARQUILLIAN.test(extensionContext)) {
             // run inside arquillian
-            invocation.proceed();
+            try {
+                invocation.proceed();
+            } catch (Throwable t) {
+                TemplateInvocationFailures.record(extensionContext.getUniqueId(), t);
+                throw t;
+            }
         } else {
             ContextStore contextStore = ContextStore.getContextStore(extensionContext);
             TestResult result = null;

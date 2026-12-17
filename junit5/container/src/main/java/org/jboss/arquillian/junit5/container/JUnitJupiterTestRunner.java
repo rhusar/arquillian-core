@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.jboss.arquillian.junit5.ArquillianExtension;
 import org.jboss.arquillian.junit5.IdentifiedTestException;
+import org.jboss.arquillian.junit5.TemplateInvocationFailures;
 import org.jboss.arquillian.container.test.spi.TestRunner;
 import org.jboss.arquillian.test.spi.TestResult;
 import org.junit.jupiter.engine.descriptor.MethodBasedTestDescriptor;
@@ -78,6 +79,8 @@ public class JUnitJupiterTestRunner implements TestRunner {
         private final Map<String, Throwable> exceptions = new LinkedHashMap<>();
         // Identifiers of the tests JUnit reported as skipped or aborted rather than failed
         private final Set<String> aborted = new HashSet<>();
+        // Identifiers of all the tests that ran, whatever their outcome
+        private final Set<String> executed = new HashSet<>();
         // The test execution failure or a general error if the test result has no exception but is not successful
         private Throwable fatalError;
         // Whether any container failed, as opposed to being aborted
@@ -110,6 +113,8 @@ public class JUnitJupiterTestRunner implements TestRunner {
                 }
                 return;
             }
+            executed.add(testIdentifier.getUniqueId());
+            Throwable originalFailure = TemplateInvocationFailures.remove(testIdentifier.getUniqueId());
             switch (status) {
                 case FAILED:
                     exceptions.put(
@@ -118,10 +123,16 @@ public class JUnitJupiterTestRunner implements TestRunner {
                     );
                     break;
                 case ABORTED:
-                    exceptions.put(
-                            testIdentifier.getUniqueId(),
-                            testExecutionResult.getThrowable().orElseGet(() -> new TestAbortedException("Aborted"))
-                    );
+                    Throwable abort = testExecutionResult.getThrowable()
+                            .orElseGet(() -> new TestAbortedException("Aborted"));
+                    if (originalFailure != null && originalFailure != abort
+                            && !(originalFailure instanceof TestAbortedException)) {
+                        // The test method failed and an extension turned that into an abort, e.g. to retry it. The
+                        // same extension runs on the client side, so leave the decision to it.
+                        exceptions.put(testIdentifier.getUniqueId(), originalFailure);
+                        break;
+                    }
+                    exceptions.put(testIdentifier.getUniqueId(), abort);
                     aborted.add(testIdentifier.getUniqueId());
                     break;
                 case SUCCESSFUL:
@@ -140,7 +151,7 @@ public class JUnitJupiterTestRunner implements TestRunner {
             if (exceptions.isEmpty()) {
                 return TestResult.passed();
             }
-            IdentifiedTestException exception = new IdentifiedTestException(exceptions);
+            IdentifiedTestException exception = new IdentifiedTestException(exceptions, executed);
             return allAborted ? TestResult.skipped(exception) : TestResult.failed(exception);
         }
     }

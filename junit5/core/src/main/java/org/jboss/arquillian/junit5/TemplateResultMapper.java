@@ -46,8 +46,8 @@ class TemplateResultMapper {
             || !(aggregatedResult.getThrowable() instanceof IdentifiedTestException)) {
             return aggregatedResult;
         }
-        final Map<String, Throwable> collectedExceptions =
-            ((IdentifiedTestException) aggregatedResult.getThrowable()).getCollectedExceptions();
+        final IdentifiedTestException identifiedException = (IdentifiedTestException) aggregatedResult.getThrowable();
+        final Map<String, Throwable> collectedExceptions = identifiedException.getCollectedExceptions();
 
         final Throwable failure = collectedExceptions.get(uniqueId);
         if (failure != null) {
@@ -60,6 +60,12 @@ class TemplateResultMapper {
         // template itself being skipped in the container, or a container run whose invocations do not line up with
         // the client side - cannot be attributed, and reporting a pass would silently turn a red build green.
         if (collectedExceptions.keySet().stream().allMatch(this::isInvocationOfThisTemplate)) {
+            // The client side may ask for more invocations than the container ran, e.g. when an extension retries a
+            // failed @BeforeEach method, which the client side cannot tell from a failure of the test method.
+            if (identifiedException.isKnownNotExecuted(uniqueId)) {
+                return TestResult.failed(new AssertionError(
+                    "The container did not run the test template invocation " + uniqueId, identifiedException));
+            }
             return TestResult.passed();
         }
         return aggregatedResult;
